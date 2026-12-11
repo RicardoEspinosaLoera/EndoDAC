@@ -90,6 +90,15 @@ class HttpFile(io.RawIOBase):
         return len(chunk)
 
 
+def reads_as(path, depth):
+    """True if the loaders' read of `path` gives exactly `depth`."""
+    back = cv2.imread(path, 3)
+    if back is None or back.ndim != 3 or back.dtype != np.float32:
+        return False
+    back = back[:, :, 0][0:1024, :]
+    return back.shape == depth.shape and bool(np.all((back == depth) | (np.isnan(back) & np.isnan(depth))))
+
+
 def wanted_frames():
     """dataset number -> {scene_points index: file name} for the evaluated validation frames."""
     out = {}
@@ -147,9 +156,13 @@ def main():
                 depth = left[:, :, 0]
                 path = os.path.join(dst, base)
                 cv2.imwrite(path + ".tmp.tiff", left)
-                back = cv2.imread(path + ".tmp.tiff", 3)
-                if back is None or not np.array_equal(back[:, :, 0][0:1024, :], depth, equal_nan=True):
-                    raise IOError("round trip changed the values of " + base)
+                if not reads_as(path + ".tmp.tiff", depth):
+                    # an OpenCV that cannot write float tiffs (older builds save 8 bits): keep
+                    # the file exactly as it is in the archive, 31 MB
+                    with open(path + ".tmp.tiff", "wb") as f:
+                        f.write(buf.tobytes())
+                    if not reads_as(path + ".tmp.tiff", depth):
+                        raise IOError("round trip changed the values of " + base)
                 os.replace(path + ".tmp.tiff", path)
                 names.pop(base)
                 if len(names) % 10 == 0:
