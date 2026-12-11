@@ -65,7 +65,8 @@ MIN_DEPTH = 1e-3
 # Hamlyn at 200 mm: with all four sequences loaded, 150 mm discarded 20.7% of rectified06's valid
 # ground truth (median 120 mm) while clipping <0.2% of the other three. C3VD's ground truth is
 # clamped to 100 mm by the dataset itself, so its cap removes nothing.
-MAX_DEPTH = {"scared": 150.0, "hamlyn": 200.0, "c3vd": 100.0}
+MAX_DEPTH = {"scared": 150.0, "scared-val": 150.0, "hamlyn": 200.0, "c3vd": 100.0}
+VAL_STRIDE = 5             # scared-val: one validation frame out of five (341 of 1705)
 H, W = 256, 320            # training / evaluation resolution of the repo
 DEPTH_RANGE = (0.1, 150.0)  # --min_depth / --max_depth defaults of options.py
 
@@ -1291,6 +1292,18 @@ def make_dataset(cfg, name):
         def meta(i, data):
             folder, frame = lines[i].split()[:2]
             return folder, frame, gts[i]
+    elif name == "scared-val":
+        # The validation split of SCARED (keyframe3 of datasets 2-7: no keyframe in common with
+        # the training or the test split), for choosing a configuration without the test images.
+        # Its 284 frames per sequence are consecutive, so every VAL_STRIDE-th one is kept; the
+        # ground truth is read frame by frame, there is no exported npz for this split.
+        from datasets.scared_dataset import SCAREDRAWDataset
+        lines = readlines(os.path.join(SPLITS, "val_files.txt"))[::VAL_STRIDE]
+        ds = SCAREDRAWDataset(cfg["data"]["scared"], lines, H, W, [0], 4, is_train=False)
+
+        def meta(i, data):
+            folder, frame = lines[i].split()[:2]
+            return folder, frame, scared_depth(cfg["data"]["scared"], folder, int(frame))
     elif name == "hamlyn":
         from datasets.hamlyn_dataset import HamlynDataset
         ds = HamlynDataset(cfg["data"]["hamlyn"], H, W, [0], 4, is_train=False)
@@ -3114,12 +3127,22 @@ def main():
                     help="predict: override the evaluation depth cap of the selected datasets. "
                          "Diagnostic only -- the metrics are printed and nothing is written to "
                          "per_frame.csv, so the stored results keep the caps of MAX_DEPTH")
+    ap.add_argument("--checkpoint", choices=["best", "last"],
+                    help="which weights of a run are evaluated (overrides the config). best = the "
+                         "epoch the trainer kept, i.e. the lowest RMSE on the SCARED TEST split; "
+                         "last = the final epoch, which involves no selection at all")
+    ap.add_argument("--out_dir", help="results folder (overrides the config), so that a second "
+                                      "protocol does not overwrite per_frame.csv of the first")
     ap.add_argument("--all_seeds", action="store_true", help="illum-params: every seed of the run")
     ap.add_argument("--cpu", action="store_true")
     args = ap.parse_args()
     cfg = load_config(args.config)
     if args.python:
         cfg["python"] = args.python
+    if args.checkpoint:
+        cfg["train"]["checkpoint"] = args.checkpoint
+    if args.out_dir:
+        cfg["out_dir"] = args.out_dir
     if args.seeds:
         cfg["train"]["seeds"] = cfg["train"]["multi_seeds"] = list(args.seeds)
     ensure_dir(cfg["out_dir"])
