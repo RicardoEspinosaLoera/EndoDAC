@@ -1,0 +1,56 @@
+\begin{table*}[t]
+\centering
+\color{red}
+\caption{\textcolor{red}{Contribution of the illumination components for each family of depth encoders, on the training domain (SCARED) and on the two generalization datasets (Hamlyn and C3VD, inference only); all models are trained on SCARED. Each value is the mean paired difference between a configuration and the baseline of its family, expressed as a percentage of the baseline value: a negative value means that the configuration is more accurate. The baseline of a family is the same depth network trained with the same recipe and the standard photometric loss, without any illumination component; the baselines are retrained here and are not the checkpoints released by the authors of the corresponding methods. In each block, the first rows isolate the two proposed components (dense lighting calibration and loss $\mathcal{L}_\textrm{II}$), alone and combined. $k/n$: units in which the configuration is more accurate than its baseline. Units: test sequences for SCARED ($n=7$), blocks of 100 consecutive frames of sequence rectified14 for Hamlyn ($n=58$) and scenes for C3VD ($n=7$); same evaluation pipeline as Table~\ref{tab:paired-c1}. Bold: improvement whose 95\% cluster bootstrap interval excludes zero. Seeds: training seeds averaged for the configuration / for its baseline. The MPViT-S networks are trained from random initialization, and only configurations with the highlight-aware term are available for this encoder. $^{\S}$Configuration trained with the highlight-aware photometric term of HADepth \citep{HAdepth_2025}, which is not a contribution of this work.}}
+\label{tab:components-crossdomain}
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{llcccc}
+\toprule
+Configuration & Criterion & SCARED & Hamlyn & C3VD & Seeds \\
+\midrule
+\multicolumn{6}{l}{\emph{Depth~Anything $+$ DV-LoRA encoder}} \\
+\quad $+$ calibration & $\varepsilon_\textrm{AbsRel}$ & $+0.1\%$ (3/7) & $+1.9\%$ (18/58) & $\mathbf{-8.9\%}$ (7/7) & \multirow{3}{*}{3/3} \\
+ & $\varepsilon_\textrm{SqRel}$ & $+0.3\%$ (3/7) & $+3.9\%$ (17/58) & $\mathbf{-10.3\%}$ (6/7) &  \\
+ & $\varepsilon_\textrm{RMSE}$ & $+0.2\%$ (4/7) & $+1.4\%$ (22/58) & $\mathbf{-3.8\%}$ (6/7) &  \\
+\addlinespace[2pt]
+\quad $+$ $\mathcal{L}_\textrm{II}$ ($\lambda_1=0.1$) & $\varepsilon_\textrm{AbsRel}$ & $+0.7\%$ (5/7) & $+1.0\%$ (21/58) & $+1.9\%$ (2/7) & \multirow{3}{*}{1/3} \\
+ & $\varepsilon_\textrm{SqRel}$ & $+3.5\%$ (4/7) & $-0.3\%$ (33/58) & $+1.8\%$ (2/7) &  \\
+ & $\varepsilon_\textrm{RMSE}$ & $+1.1\%$ (5/7) & $-0.1\%$ (28/58) & $+0.1\%$ (4/7) &  \\
+\addlinespace[2pt]
+\quad $+$ calibration $+$ $\mathcal{L}_\textrm{II}$ ($\lambda_1=0.1$) & $\varepsilon_\textrm{AbsRel}$ & $+3.6\%$ (3/7) & $-0.3\%$ (36/58) & $+3.1\%$ (2/7) & \multirow{3}{*}{1/3} \\
+ & $\varepsilon_\textrm{SqRel}$ & $+9.7\%$ (3/7) & $\mathbf{-2.0\%}$ (36/58) & $+6.3\%$ (2/7) &  \\
+ & $\varepsilon_\textrm{RMSE}$ & $+3.9\%$ (3/7) & $-0.2\%$ (29/58) & $+3.5\%$ (2/7) &  \\
+\addlinespace[2pt]
+\quad $+$ calibration $+$ highlight-aware term$^{\S}$ & $\varepsilon_\textrm{AbsRel}$ & $-2.2\%$ (5/7) & $+3.7\%$ (13/58) & $\mathbf{-14.3\%}$ (7/7) & \multirow{3}{*}{3/3} \\
+ & $\varepsilon_\textrm{SqRel}$ & $-9.1\%$ (5/7) & $+2.3\%$ (25/58) & $\mathbf{-20.3\%}$ (7/7) &  \\
+ & $\varepsilon_\textrm{RMSE}$ & $-4.4\%$ (5/7) & $+0.6\%$ (30/58) & $\mathbf{-9.7\%}$ (7/7) &  \\
+\midrule
+\multicolumn{6}{l}{\emph{ResNet-18 encoder}} \\
+\quad $+$ calibration & $\varepsilon_\textrm{AbsRel}$ & $-1.6\%$ (4/7) & $\mathbf{-4.1\%}$ (45/58) & $+6.5\%$ (0/7) & \multirow{3}{*}{1/3} \\
+ & $\varepsilon_\textrm{SqRel}$ & $-0.8\%$ (4/7) & $\mathbf{-6.2\%}$ (45/58) & $+10.1\%$ (0/7) &  \\
+ & $\varepsilon_\textrm{RMSE}$ & $-1.2\%$ (4/7) & $\mathbf{-2.2\%}$ (42/58) & $+3.6\%$ (0/7) &  \\
+\addlinespace[2pt]
+\quad $+$ $\mathcal{L}_\textrm{II}$ ($\lambda_1=0.5$) & $\varepsilon_\textrm{AbsRel}$ & $+1.0\%$ (4/7) & $\mathbf{-3.7\%}$ (36/58) & $+2.6\%$ (2/7) & \multirow{3}{*}{3/3} \\
+ & $\varepsilon_\textrm{SqRel}$ & $+6.0\%$ (3/7) & $\mathbf{-11.3\%}$ (41/58) & $+2.8\%$ (2/7) &  \\
+ & $\varepsilon_\textrm{RMSE}$ & $+2.6\%$ (3/7) & $\mathbf{-4.9\%}$ (46/58) & $+1.3\%$ (1/7) &  \\
+\addlinespace[2pt]
+\quad $+$ calibration $+$ $\mathcal{L}_\textrm{II}$ ($\lambda_1=0.5$) & $\varepsilon_\textrm{AbsRel}$ & $+2.5\%$ (3/7) & $-0.4\%$ (28/58) & $+3.0\%$ (0/7) & \multirow{3}{*}{3/3} \\
+ & $\varepsilon_\textrm{SqRel}$ & $+10.1\%$ (3/7) & $\mathbf{-8.0\%}$ (31/58) & $+4.2\%$ (0/7) &  \\
+ & $\varepsilon_\textrm{RMSE}$ & $+4.0\%$ (3/7) & $\mathbf{-3.9\%}$ (37/58) & $+1.6\%$ (0/7) &  \\
+\addlinespace[2pt]
+\quad $+$ calibration $+$ $\mathcal{L}_\textrm{II}$ ($\lambda_1=0.1$) $+$ highlight-aware term$^{\S}$ & $\varepsilon_\textrm{AbsRel}$ & $-0.1\%$ (4/7) & $\mathbf{-3.1\%}$ (42/58) & $\mathbf{-4.8\%}$ (7/7) & \multirow{3}{*}{3/3} \\
+ & $\varepsilon_\textrm{SqRel}$ & $-1.8\%$ (5/7) & $\mathbf{-5.3\%}$ (42/58) & $\mathbf{-4.0\%}$ (7/7) &  \\
+ & $\varepsilon_\textrm{RMSE}$ & $-1.3\%$ (5/7) & $\mathbf{-2.3\%}$ (43/58) & $\mathbf{-0.7\%}$ (4/7) &  \\
+\midrule
+\multicolumn{6}{l}{\emph{MPViT-S encoder}} \\
+\quad $+$ highlight-aware term$^{\S}$ & $\varepsilon_\textrm{AbsRel}$ & $+2.6\%$ (3/7) & $+6.1\%$ (12/58) & $-4.3\%$ (4/7) & \multirow{3}{*}{1/1} \\
+ & $\varepsilon_\textrm{SqRel}$ & $-0.7\%$ (3/7) & $+6.0\%$ (20/58) & $-2.7\%$ (3/7) &  \\
+ & $\varepsilon_\textrm{RMSE}$ & $+0.8\%$ (3/7) & $+2.2\%$ (21/58) & $-1.4\%$ (3/7) &  \\
+\addlinespace[2pt]
+\quad $+$ calibration $+$ $\mathcal{L}_\textrm{II}$ ($\lambda_1=0.1$) $+$ highlight-aware term$^{\S}$ & $\varepsilon_\textrm{AbsRel}$ & $+1.4\%$ (2/7) & $\mathbf{-5.1\%}$ (44/58) & $-0.7\%$ (5/7) & \multirow{3}{*}{1/1} \\
+ & $\varepsilon_\textrm{SqRel}$ & $-3.0\%$ (3/7) & $\mathbf{-11.7\%}$ (43/58) & $+1.0\%$ (4/7) &  \\
+ & $\varepsilon_\textrm{RMSE}$ & $+1.1\%$ (2/7) & $\mathbf{-5.5\%}$ (46/58) & $+0.3\%$ (2/7) &  \\
+\bottomrule
+\end{tabular}
+\end{table*}
