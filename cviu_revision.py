@@ -1044,13 +1044,20 @@ def log_shows_completion(log_path):
     return bool(epochs) and n_eval >= epochs[-1] and not any(l.startswith("Traceback") for l in section)
 
 
+def train_log_dir(cfg):
+    """Folder of the training logs. It follows the configured out_dir, not a --out_dir override:
+    a second results folder (e.g. results/cviu_last) holds no train logs, and looking for them
+    there made run_is_done() report finished runs as unfinished."""
+    return cfg.get("train_log_dir") or os.path.join(cfg["out_dir"], "train_logs")
+
+
 def run_is_done(cfg, name, alive=()):
     run_dir = os.path.join(cfg["log_dir"], name)
     if os.path.exists(os.path.join(run_dir, "cviu_done.txt")) or os.path.exists(os.path.join(run_dir, "train_complete.txt")):
         return True
     if name in alive or not os.path.isdir(os.path.join(run_dir, "models", "weights_last")):
         return False
-    if log_shows_completion(os.path.join(cfg["out_dir"], "train_logs", name + ".log")):
+    if log_shows_completion(os.path.join(train_log_dir(cfg), name + ".log")):
         with open(os.path.join(run_dir, "cviu_done.txt"), "w") as f:
             f.write("recovered from its train log (the launcher was gone when it finished)\n")
         return True
@@ -1154,7 +1161,7 @@ def stage_train(cfg, args):
     failed = []
     for j in jobs:
         q.put(j)
-    log_dir = ensure_dir(os.path.join(cfg["out_dir"], "train_logs"))
+    log_dir = ensure_dir(train_log_dir(cfg))
 
     def worker(gpu):
         env = dict(os.environ, CUDA_VISIBLE_DEVICES=gpu)
@@ -3142,6 +3149,7 @@ def main():
     if args.checkpoint:
         cfg["train"]["checkpoint"] = args.checkpoint
     if args.out_dir:
+        cfg["train_log_dir"] = train_log_dir(cfg)  # the train logs stay where training wrote them
         cfg["out_dir"] = args.out_dir
     if args.seeds:
         cfg["train"]["seeds"] = cfg["train"]["multi_seeds"] = list(args.seeds)
