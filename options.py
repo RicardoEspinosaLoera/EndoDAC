@@ -404,6 +404,16 @@ class MonodepthOptions:
                                  type=int,
                                  default=16,
                                  help="patch size of that least-squares fit")
+        self.parser.add_argument("--epoch_checkpoints",
+                                 type=str,
+                                 choices=["improved", "best", "none"],
+                                 default="improved",
+                                 help="which weights_<epoch> folders a run keeps besides weights_last "
+                                      "(always written, every epoch): improved = one per epoch that "
+                                      "lowers the test RMSE (the behaviour of every earlier run, up to "
+                                      "20 folders), best = only the latest of them, none = no epoch "
+                                      "folder at all. Evaluating with --checkpoint best needs improved "
+                                      "or best; --checkpoint last needs none of them")
         self.parser.add_argument("--color_aug_consistent",
                                  type=str2bool,
                                  default=True,

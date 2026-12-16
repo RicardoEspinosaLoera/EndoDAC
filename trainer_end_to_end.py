@@ -1,5 +1,6 @@
 from __future__ import absolute_import, division, print_function
 
+import shutil
 import time
 import json
 import datasets
@@ -520,19 +521,32 @@ class Trainer:
         self.epoch = 0
         self.step = 0
         self.start_time = time.time()
+        # --epoch_checkpoints: improved keeps a weights_<epoch> folder for every epoch that lowers
+        # the test RMSE (up to 20 folders, ~11 GB per Depth Anything run), best keeps only the most
+        # recent of them, none keeps no epoch folder. weights_last is written every epoch regardless.
+        keep = getattr(self.opt, "epoch_checkpoints", "improved")
+        previous = None
         for self.epoch in range(self.opt.num_epochs):
             self.run_epoch()
+            improved = False
             if not self.epoch_eval:
                 pass
             elif self.epoch == 0:
                 rmse, a1 = self.run_epoch_eval()
-                self.save_model(mode='epoch')
+                improved = True
             else:
                 rmse_new, a1_new = self.run_epoch_eval()
                 if rmse_new < rmse:
                     rmse = rmse_new
                     # a1 = a1_new
-                    self.save_model(mode='epoch')
+                    improved = True
+            if improved and keep != "none":
+                self.save_model(mode='epoch')
+                current = os.path.join(self.log_path, "models", "weights_{}".format(self.epoch))
+                # the new folder is complete before the one it supersedes is removed
+                if keep == "best" and previous is not None and previous != current:
+                    shutil.rmtree(previous, ignore_errors=True)
+                previous = current
             self.save_model(mode='last')
         # completion marker, so an orchestrator can tell a finished run from an interrupted one
         with open(os.path.join(self.log_path, "train_complete.txt"), "w") as f:
