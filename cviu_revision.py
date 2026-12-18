@@ -524,11 +524,11 @@ T9_CELLS = collections.OrderedDict([
 ])
 
 
-def t9_flags(backbone_flags, cell):
+def t9_flags(backbone_flags, cell, lam="0.1"):
     c, i, h = cell
     return " ".join(x for x in [backbone_flags,
                                 "--illum_calib " + ("local" if c else "none"),
-                                "--illumination_invariant " + ("0.1" if i else "0"),
+                                "--illumination_invariant " + (lam if i else "0"),
                                 "--photometric " + ("highlight" if h else "standard"),
                                 # one jitter per item, not one per frame: the defect of section 9
                                 # of CVIU_REVISION_PLAN.md, which every earlier grid was trained with
@@ -550,6 +550,17 @@ GRID["t9-da-nolora"] = {"group": "t9", "multi_seed": True,
                         "desc": "t9-da-base without the DV-LoRA adapters (DV-LoRA row)",
                         "flags": "--lora_type none " + t9_flags("", (0, 0, 0))}
 T9_RUNS = [r for r in GRID if GRID[r]["group"] == "t9"]
+# lambda1 of the complete model, to be chosen on scared-val (round 3, Reviewer 2): the cell
+# t9-<bb>-full with another weight of the II loss and nothing else changed. The sweep per network
+# is t9-<bb>-cal-hl (0) - t9-<bb>-full (0.1) - lam025 - lam050 - lam100. A group of its own, so
+# that the tables built from T9_RUNS keep their eight cells.
+T9_LAMBDAS = collections.OrderedDict([("025", "0.25"), ("050", "0.5"), ("100", "1.0")])
+for _bb, (_label, _bbflags) in T9_BACKBONES.items():
+    for _tag, _lam in T9_LAMBDAS.items():
+        GRID["t9-{}-full-lam{}".format(_bb, _tag)] = {
+            "group": "t9lam", "multi_seed": True,
+            "desc": "{}: complete model with lambda1 = {}".format(_label, _lam),
+            "flags": t9_flags(_bbflags, (1, 1, 1), _lam)}
 ABLATION_ORDER = ["E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E8-IIF", "C0", "C1", "C2-sup",
                   "E8-DVLoRA", "C1-lora", "M-none", "M-global", "M-local",
                   "lam-da-025", "lam-da-100", "lam-da-200", "R1", "R2", "MonoII", "MonoViT", "MonoViT-II",
