@@ -513,9 +513,12 @@ GRID = {
 T9_BACKBONES = collections.OrderedDict([
     ("da", ("Depth Anything + DV-LoRA", "")),
     ("res", ("ResNet-18", "--depth_backbone resnet18")),
+    # Random init: what the 33 runs of 2026-12 were launched with (--mpvit_weights random through
+    # --extra_flags, since the DGX had no ImageNet checkpoint), now spelled out in the cell.
+    ("vit", ("MPViT-small, random init", "--depth_backbone monovit --mpvit_weights random")),
     # ImageNet-pretrained, as MonoViT is published: the launcher needs
     # <pretrained_path>/mpvit_small.pth (ensure_mpvit_weights) and skips these cells without it
-    ("vit", ("MPViT-small, ImageNet init", "--depth_backbone monovit")),
+    ("vitp", ("MPViT-small, ImageNet init", "--depth_backbone monovit")),
 ])
 # cell -> (calibration, II loss, highlight term)
 T9_CELLS = collections.OrderedDict([
@@ -908,7 +911,11 @@ def ensure_da3_weights(cfg, download=True):
 # /s/<id>/ links and it now answers with an HTML page, so the download below will normally fail
 # and the file has to come from a copy that already exists somewhere.
 MPVIT_URL = {
-    "small": "https://dl.dropbox.com/s/y3dnmmy8h4npz7a/mpvit_small.pth",
+    # A copy kept in the release of another project (found 2026-12-20; sha256 4aa80598...3412ead,
+    # 92,058,850 bytes): 1261 encoder tensors that match mpvit_small() one to one plus the
+    # 1000-class ImageNet head. The official link, dead since early 2026, was
+    # https://dl.dropbox.com/s/y3dnmmy8h4npz7a/mpvit_small.pth
+    "small": "https://github.com/qiqi304/MSLAN/releases/download/weight/mpvit_small.pth",
     "xsmall": "https://dl.dropbox.com/s/vvpq2m474g8tvyq/mpvit_xsmall.pth",
 }
 # <name> is filled with mpvit_small / mpvit_xsmall: MonoViT is published on small, the

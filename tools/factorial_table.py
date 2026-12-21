@@ -34,17 +34,18 @@ DESIGNS = {
 # all cells from one commit at three seeds
 _T9 = {(0, 0, 0): "base", (0, 0, 1): "hl", (0, 1, 0): "ii", (0, 1, 1): "ii-hl",
        (1, 0, 0): "cal", (1, 0, 1): "cal-hl", (1, 1, 0): "cal-ii", (1, 1, 1): "full"}
-for _bb in ("da", "res", "vit"):
+for _bb in ("da", "res", "vit", "vitp"):
     DESIGNS["t9-" + _bb] = {k: "t9-%s-%s" % (_bb, v) for k, v in _T9.items()}
 BACKBONE = collections.defaultdict(
     lambda: r"the EndoDAC backbone (Depth~Anything v1 $+$ DV-LoRA $+$ convolutional neck)",
     {"t9-res": "the ResNet-18 depth network",
-     "t9-vit": "the MPViT-small depth network (ImageNet initialization)"})
+     "t9-vit": "the MPViT-small depth network (random initialization)",
+     "t9-vitp": "the MPViT-small depth network (ImageNet initialization)"})
 CALIB = {"deg2": "basis, degree 2", "deg2-reuse": "basis, degree 2", "local": "dense map",
-         "t9-da": "dense map", "t9-res": "dense map", "t9-vit": "dense map"}
+         "t9-da": "dense map", "t9-res": "dense map", "t9-vit": "dense map", "t9-vitp": "dense map"}
 # Robinson directions the II cells were trained with
 DIRECTIONS = {"deg2": "eight", "deg2-reuse": "eight", "local": "four",
-              "t9-da": "eight", "t9-res": "eight", "t9-vit": "eight"}
+              "t9-da": "eight", "t9-res": "eight", "t9-vit": "eight", "t9-vitp": "eight"}
 REFS = [("E3", "EndoDAC (retrained)"), ("C1", "global calib. + II + highlight"),
         ("E8-IIF", "dense calib. + highlight, no II"), ("HADepth", "HADepth"),
         ("EndoDAC_MICCAI", "EndoDAC (released)")]
