@@ -26,8 +26,16 @@ class SCAREDDataset(MonoDataset):
         return False
 
     def get_color(self, folder, frame_index, side, do_flip):
-        color = self.loader(self.get_image_path(folder, frame_index, side))
-        
+        path = self.get_image_path(folder, frame_index, side)
+        # tools/cache_scared_resized.py stores, next to the frames, lossless copies already
+        # resized to the network input with this loader's own resize[0]. Reading one skips the
+        # decoding, the resize and the colour jitter of a 1280 x 1024 frame that is discarded
+        # after the pyramid is built (about 90% of the CPU time of an item); the resize of
+        # preprocess() is then the identity, so the tensors of scales 0-3 are unchanged.
+        cached = os.path.join(os.path.dirname(path), "{}x{}".format(self.width, self.height),
+                              "{}.png".format(frame_index))
+        color = self.loader(cached if os.path.exists(cached) else path)
+
         if do_flip:
             color = color.transpose(pil.FLIP_LEFT_RIGHT)
 
