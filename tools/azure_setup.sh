@@ -89,7 +89,7 @@ if [ ! -d "$CONDA_DIR" ]; then
 fi
 # shellcheck disable=SC1091
 source "$CONDA_DIR/etc/profile.d/conda.sh"
-conda env list | grep -q "^$ENV " || conda create -y -q -n "$ENV" python=3.9
+conda env list | grep -q "^$ENV " || conda create -y -q -n "$ENV" --override-channels -c conda-forge python=3.9   # not the Anaconda channels: they ask for a ToS acceptance
 conda activate "$ENV"
 pip install -q torch==2.0.0 torchvision==0.15.0 --extra-index-url https://download.pytorch.org/whl/cu117
 pip install -q xformers==0.0.18 "numpy<2" omegaconf torchmetrics==0.10.3 fvcore iopath tensorboardX tqdm \
