@@ -564,6 +564,14 @@ for _bb, (_label, _bbflags) in T9_BACKBONES.items():
             "group": "t9lam", "multi_seed": True,
             "desc": "{}: complete model with lambda1 = {}".format(_label, _lam),
             "flags": t9_flags(_bbflags, (1, 1, 1), _lam)}
+# Control of the ResNet-18 baseline: t9-res-base is not Monodepth2, every cell of the grid learns
+# the intrinsics with the head of EndoDAC (common_flags). This cell is t9-res-base with the fixed
+# intrinsics of the dataset instead and nothing else changed, to measure what that head gives.
+# A group of its own, as the lambda1 sweep, so that the tables built from T9_RUNS keep their cells.
+GRID["t9-res-base-fixK"] = {
+    "group": "t9ctl", "multi_seed": True,
+    "desc": "ResNet-18: t9-res-base with the fixed camera intrinsics (no intrinsics head)",
+    "flags": t9_flags("--depth_backbone resnet18", (0, 0, 0)) + " --learn_intrinsics False"}
 ABLATION_ORDER = ["E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E8-IIF", "C0", "C1", "C2-sup",
                   "E8-DVLoRA", "C1-lora", "M-none", "M-global", "M-local",
                   "lam-da-025", "lam-da-100", "lam-da-200", "R1", "R2", "MonoII", "MonoViT", "MonoViT-II",
