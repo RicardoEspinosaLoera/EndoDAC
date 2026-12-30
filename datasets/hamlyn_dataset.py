@@ -150,7 +150,8 @@ class HamlynDataset(data.Dataset):
 
     def get_depth(self, path, do_flip):
 
-        depth_gt = np.array(Image.open(path))
+        # int32: recent Pillow opens the 16-bit PNG as uint16, which torch cannot collate
+        depth_gt = np.array(Image.open(path)).astype(np.int32)
         if do_flip:
             depth_gt = np.fliplr(depth_gt)
 
