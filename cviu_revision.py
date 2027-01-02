@@ -578,6 +578,18 @@ GRID["t9-res-md2"] = {
     "group": "t9ctl", "multi_seed": True,
     "desc": "ResNet-18: Monodepth2 loss (per-pixel minimum reprojection), fixed camera intrinsics",
     "flags": t9_flags("--depth_backbone resnet18", (0, 0, 0)) + " --learn_intrinsics False --reprojection min"}
+# MonoViT as published: the Monodepth2 loss and fixed intrinsics on the ImageNet-pretrained MPViT
+# (t9-vitp-base learns the intrinsics and averages the two source frames instead).
+GRID["t9-vitp-md2"] = {
+    "group": "t9ctl", "multi_seed": True,
+    "desc": "MPViT-small, ImageNet init: Monodepth2 loss, fixed camera intrinsics (MonoViT)",
+    "flags": t9_flags(T9_BACKBONES["vitp"][1], (0, 0, 0)) + " --learn_intrinsics False --reprojection min"}
+# Global row of the calibration table: t9-res-cal with one affine pair (c, b) per image in place
+# of the dense field, nothing else changed.
+GRID["t9-res-calglob"] = {
+    "group": "t9ctl", "multi_seed": True,
+    "desc": "ResNet-18: global lighting calibration only (one affine pair per image)",
+    "flags": t9_flags("--depth_backbone resnet18", (1, 0, 0)).replace("--illum_calib local", "--illum_calib global")}
 ABLATION_ORDER = ["E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E8-IIF", "C0", "C1", "C2-sup",
                   "E8-DVLoRA", "C1-lora", "M-none", "M-global", "M-local",
                   "lam-da-025", "lam-da-100", "lam-da-200", "R1", "R2", "MonoII", "MonoViT", "MonoViT-II",
