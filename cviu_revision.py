@@ -590,6 +590,15 @@ GRID["t9-res-calglob"] = {
     "group": "t9ctl", "multi_seed": True,
     "desc": "ResNet-18: global lighting calibration only (one affine pair per image)",
     "flags": t9_flags("--depth_backbone resnet18", (1, 0, 0)).replace("--illum_calib local", "--illum_calib global")}
+# Between the global pair and the dense field: the calibration constrained to a polynomial of the
+# pixel coordinates (BasisLightingHead), degree 1 and 2. The runs of 2026-09 that favoured it
+# (bas-res-*) predate the consistent colour jitter and the validation protocol of round 3.
+for _deg in (1, 2):
+    GRID["t9-res-calbas{}".format(_deg)] = {
+        "group": "t9ctl", "multi_seed": True,
+        "desc": "ResNet-18: lighting calibration only, polynomial field of degree {}".format(_deg),
+        "flags": t9_flags("--depth_backbone resnet18", (1, 0, 0)).replace(
+            "--illum_calib local", "--illum_calib basis --illum_basis_degree {}".format(_deg))}
 ABLATION_ORDER = ["E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E8-IIF", "C0", "C1", "C2-sup",
                   "E8-DVLoRA", "C1-lora", "M-none", "M-global", "M-local",
                   "lam-da-025", "lam-da-100", "lam-da-200", "R1", "R2", "MonoII", "MonoViT", "MonoViT-II",

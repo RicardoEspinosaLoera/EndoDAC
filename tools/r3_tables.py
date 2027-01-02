@@ -289,7 +289,9 @@ def table_models(D, fams, proposed, log):
 
 
 def table_calibration(D, log):
-    spec = [("None", "t9-res-base"), ("Global", "t9-res-calglob"), ("Dense", "t9-res-cal")]
+    spec = [("None", "t9-res-base"), ("Global", "t9-res-calglob"), ("Linear field", "t9-res-calbas1"),
+            ("Quadratic field", "t9-res-calbas2"), ("Dense", "t9-res-cal")]
+    spec = [x for x in spec if "calbas" not in x[1] or D.has(x[1], "scared")]
     have = [(lab, run) for lab, run in spec if D.has(run, "scared")]
     if len(have) < 2:
         return []
@@ -549,7 +551,7 @@ def main():
     for item in a.lam:
         fam, lam = item.split("=")
         proposed[fam] = SWEEP[lam]
-    own = {"t9-%s-%s" % (f, c) for f in fams for c in CELLS} | {"t9-da-rand", "t9-da-nolora", "t9-res-calglob", "t9-res-base-fixK"} | RETRAINED
+    own = {"t9-%s-%s" % (f, c) for f in fams for c in CELLS} | {"t9-da-rand", "t9-da-nolora", "t9-res-calglob", "t9-res-calbas1", "t9-res-calbas2", "t9-res-base-fixK"} | RETRAINED
     store = collections.defaultdict(lambda: collections.defaultdict(list))
     read(a.last, own, store)
     read(a.ext, {r for r, _ in EXTERNAL} - RETRAINED, store)
