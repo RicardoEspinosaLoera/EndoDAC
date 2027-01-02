@@ -777,8 +777,26 @@ class Trainer:
 
             disp = outputs[("disp", scale)]
             color = inputs[("color", 0, scale)]
+            source_frames = self.opt.frame_ids[1:]
+            if getattr(self.opt, "reprojection", "avg") == "min":
+                # Monodepth2 (Godard et al., 2019, sec. 3.2): per-pixel minimum of the photometric
+                # error over the source frames and over their unwarped copies (auto-masking), then
+                # the mean over all pixels. The noise breaks the ties of static regions.
+                assert not use_iif and self.opt.photometric == "standard" and self.opt.calib_supervision <= 0, \
+                    "--reprojection min is the plain Monodepth2 loss: no II loss, highlight term or calibration supervision"
+                target = inputs[("color", 0, 0)]
+                warped = torch.cat([self.compute_reprojection_loss(
+                    outputs[("color_refined", f, scale)], target) for f in source_frames], 1)
+                unwarped = torch.cat([self.compute_reprojection_loss(
+                    inputs[("color", f, source_scale)], target) for f in source_frames], 1)
+                unwarped = unwarped + torch.randn(unwarped.shape, device=unwarped.device) * 0.00001
+                to_optimise, _ = torch.min(torch.cat([unwarped, warped], 1), dim=1)
+                # the factor 2 cancels the division by the number of source frames below
+                loss_reprojection = 2.0 * to_optimise.mean()
+                source_frames = []
+
             #Losses & compute mask
-            for frame_id in self.opt.frame_ids[1:]:
+            for frame_id in source_frames:
                 # Mask
                 target = inputs[("color", 0, 0)]
                 pred = outputs[("color", frame_id, scale)]                

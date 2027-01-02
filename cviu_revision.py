@@ -572,6 +572,12 @@ GRID["t9-res-base-fixK"] = {
     "group": "t9ctl", "multi_seed": True,
     "desc": "ResNet-18: t9-res-base with the fixed camera intrinsics (no intrinsics head)",
     "flags": t9_flags("--depth_backbone resnet18", (0, 0, 0)) + " --learn_intrinsics False"}
+# Monodepth2 as published: t9-res-base-fixK with the per-pixel minimum reprojection loss of the
+# original in place of the per-frame average every other run inherits from AF-SfMLearner.
+GRID["t9-res-md2"] = {
+    "group": "t9ctl", "multi_seed": True,
+    "desc": "ResNet-18: Monodepth2 loss (per-pixel minimum reprojection), fixed camera intrinsics",
+    "flags": t9_flags("--depth_backbone resnet18", (0, 0, 0)) + " --learn_intrinsics False --reprojection min"}
 ABLATION_ORDER = ["E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E8-IIF", "C0", "C1", "C2-sup",
                   "E8-DVLoRA", "C1-lora", "M-none", "M-global", "M-local",
                   "lam-da-025", "lam-da-100", "lam-da-200", "R1", "R2", "MonoII", "MonoViT", "MonoViT-II",

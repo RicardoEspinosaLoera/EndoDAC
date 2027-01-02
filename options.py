@@ -158,6 +158,14 @@ class MonodepthOptions:
         self.parser.add_argument("--avg_reprojection",
                                  help="if set, uses average reprojection loss",
                                  action="store_true")
+        self.parser.add_argument("--reprojection",
+                                 choices=["avg", "min"],
+                                 default="avg",
+                                 help="avg: the photometric error of each source frame is averaged over its "
+                                      "own automask and the two frames are averaged (AF-SfMLearner, every run "
+                                      "so far). min: per-pixel minimum over the source frames and their "
+                                      "unwarped copies, averaged over all pixels, as in Monodepth2. min is "
+                                      "for the plain photometric loss only")
         self.parser.add_argument("--disable_automasking",
                                  help="if set, doesn't do auto-masking",
                                  action="store_true")
