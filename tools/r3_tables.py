@@ -45,9 +45,42 @@ CELLS = collections.OrderedDict([
 # lambda1 of the complete model -> cell
 SWEEP = collections.OrderedDict([("0", "cal-hl"), ("0.1", "full"), ("0.25", "full-lam025"),
                                  ("0.5", "full-lam050"), ("1.0", "full-lam100")])
-EXTERNAL = [("Monodepth2", "Monodepth2"), ("MonoViT", "MonoViT"), ("EndoSfMLearner", "EndoSfMLearner"),
+# Monodepth2 is not a released checkpoint (its authors publish KITTI models only): the row is
+# t9-res-base-fixK, the ResNet-18 network with the fixed intrinsics and none of the components,
+# trained on SCARED under the protocol of the proposed models (three seeds, last epoch). It is
+# read from --last, every other comparison method from --ext.
+MD2_RUN = "t9-res-base-fixK"
+EXTERNAL = [(MD2_RUN, "Monodepth2"), ("MonoViT", "MonoViT"), ("EndoSfMLearner", "EndoSfMLearner"),
             ("AF_SfMLearner", "AF-SfMLearner"), ("MonoPCC", "MonoPCC"), ("EndoDAC_MICCAI", "EndoDAC"),
             ("HADepth", "HADepth")]
+# Rows quoted from the MonoPCC repository (github.com/adam99goat/MonoPCC) instead of being measured
+# here: SCARED test only, five metrics. "af": its table for the training split of AF-SfMLearner
+# (evaluation_results/AF_training_split/README.md), the split the proposed models are trained on;
+# "monopcc": the table of its main README, trained on the authors' own, slightly different split.
+# A quoted method has no per-frame values, so it leaves the Hamlyn, C3VD and paired tables.
+PUBLISHED = {
+    "af": {MD2_RUN: (0.071, 0.590, 5.606, 0.094, 0.953), "MonoPCC": (0.055, 0.396, 4.679, 0.076, 0.976)},
+    "monopcc": {MD2_RUN: (0.060, 0.432, 4.885, 0.082, 0.972), "MonoPCC": (0.051, 0.349, 4.488, 0.072, 0.983)},
+}
+
+
+class Quote(object):
+    """Which comparison rows are quoted from the MonoPCC repository and which are measured here."""
+
+    def __init__(self, split, md2, monopcc):
+        self.split, self.md2 = split, md2
+        self.quoted = ([MD2_RUN] if md2 in ("quoted", "both") else []) + (["MonoPCC"] if monopcc == "quoted" else [])
+        # runs without a measured row
+        self.unmeasured = ({MD2_RUN} if md2 == "quoted" else set()) | ({"MonoPCC"} if monopcc == "quoted" else set())
+
+    def measured(self):
+        """-> [(run, label)] of the comparison methods measured here."""
+        out = []
+        for run, lab in EXTERNAL:
+            if run in self.unmeasured:
+                continue
+            out.append((run, lab + " (retrained)" if run == MD2_RUN and self.md2 == "both" else lab))
+        return out
 CM, XM = r"\cmark", r"\xmark"
 
 
@@ -175,9 +208,11 @@ def metric_cells(rows, metrics, dec=None):
     for c, m in enumerate(metrics):
         j = METRICS.index(m)
         vals = [r[j] for r in rows]
-        marks = rank_marks(vals, m in LOWER, dec[m]) if len(rows) > 1 else {}
+        known = [i for i, v in enumerate(vals) if v == v]  # NaN: a metric a quoted row does not report
+        marks = rank_marks([vals[i] for i in known], m in LOWER, dec[m]) if len(known) > 1 else {}
+        marks = {known[k]: w for k, w in marks.items()}
         for i, v in enumerate(vals):
-            s = fmt(v, dec[m])
+            s = fmt(v, dec[m]) if v == v else "--"
             out[i][c] = marks[i] % s if i in marks else s
     return out
 
@@ -352,9 +387,14 @@ def table_relative(D, fams, proposed, log):
     return lines
 
 
-def table_quant(D, fams, proposed, dataset, title, log):
+def table_quant(D, fams, proposed, dataset, title, log, Q):
     rows, names = [], []
-    for run, lab in EXTERNAL:
+    quoted = Q.quoted if dataset == "scared" else []
+    labels = dict(EXTERNAL)
+    for run in quoted:
+        rows.append(np.array(list(PUBLISHED[Q.split][run]) + [float("nan")] * 2))
+        names.append((labels[run] + r"$^\dagger$", None, False))
+    for run, lab in Q.measured():
         if D.has(run, dataset):
             rows.append(D.pooled(run, dataset)[0])
             names.append((lab, run, False))
@@ -367,7 +407,7 @@ def table_quant(D, fams, proposed, dataset, title, log):
         return []
     dec = dict(DEC, abs_rel=3, rmse_log=3, a1=3)
     mc = metric_cells(rows, METRICS, dec)
-    absent = [lab for run, lab in EXTERNAL if not D.has(run, dataset)]
+    absent = [lab for run, lab in Q.measured() if not D.has(run, dataset)]
     lines = (["% not in the per-frame file, keep or re-evaluate: " + ", ".join(absent)] if absent else [])
     lines += [r"\begin{table*}[!hbt]", r"\centering", r"\begin{tabular}{clccccccc}", r"\toprule",
               r"\textcolor{gray}{Line} & Method & " + HEAD7 + r" \\", r"\midrule"]
@@ -378,27 +418,38 @@ def table_quant(D, fams, proposed, dataset, title, log):
             lines.append(r"\midrule")
             sep = True
         lines.append(r"\textcolor{gray}{%d} & %s & %s \\" % (i + 1, lab, " & ".join(cells)))
+        if run is None:
+            log.append("  %-20s %-20s %s  (quoted, not measured here)" % (
+                lab.split("$")[0], "published:" + Q.split, " ".join("%.4f" % v for v in rows[i][:5])))
+            continue
         log.append("  %-20s %-20s %s  frames %d seeds %d" % (lab, run, " ".join(
             "%.4f" % v for v in rows[i]), D.pooled(run, dataset)[2], D.seeds(run, dataset)))
     lines += [r"\bottomrule", r"\end{tabular}",
               r"\caption{%s Best and second-best per metric in \textbf{bold} and \underline{underlined}; tied "
               r"best values share the bold. The proposed models are the mean of three training runs evaluated at "
-              r"the last epoch, and the comparison methods the checkpoints released by their authors; metrics "
-              r"are pooled over all test frames.}" % {
-                  "scared": "Depth estimation accuracy on the SCARED test frames.",
-                  "hamlyn": "Generalization results on the Hamlyn dataset. Models trained on SCARED.",
-                  "c3vd": "Generalization results on the C3VD dataset. Models trained on SCARED."}[dataset],
+              r"the last epoch, and the comparison methods the checkpoints released by their authors%s; metrics "
+              r"are pooled over all test frames.%s}" % (
+                  {"scared": "Depth estimation accuracy on the SCARED test frames.",
+                   "hamlyn": "Generalization results on the Hamlyn dataset. Models trained on SCARED.",
+                   "c3vd": "Generalization results on the C3VD dataset. Models trained on SCARED."}[dataset],
+                  "" if MD2_RUN in Q.unmeasured else
+                  ", except Monodepth2%s, which is retrained on SCARED under the protocol of the proposed models "
+                  "(fixed camera intrinsics, three runs, last epoch)" % (" (retrained)" if Q.md2 == "both" else ""),
+                  (r" $^\dagger$: values reported by \citet{MonoPCC} for the training split of %s, not "
+                   r"re-evaluated here." % ("AF-SfMLearner, used by all the other rows" if Q.split == "af"
+                                            else "its authors, which differs slightly from the one used here"))
+                  if quoted else ""),
               r"\label{tab:quant_%s}" % dataset, r"\end{table*}"]
     return lines
 
 
-def table_paired(D, fams, proposed, ref_fam, n_boot, log):
+def table_paired(D, fams, proposed, ref_fam, n_boot, log, Q):
     ref = "t9-%s-%s" % (ref_fam, proposed[ref_fam])
     ref_name = FAMILY[ref_fam][1]
     lines = [r"\begin{table*}[t]", r"\centering", r"\begin{tabular}{llcccc}", r"\toprule",
              r"Dataset & Method & $\varepsilon_\textrm{AbsRel}$ [95\%% CI] & $\Delta$ vs.\ %s [95\%% CI] & "
              r"worse / $n$ & $p$ \\" % ref_name, r"\midrule"]
-    others = [(r, lab) for r, lab in EXTERNAL] + [
+    others = Q.measured() + [
         ("t9-%s-%s" % (f, proposed[f]), FAMILY[f][1] + " (proposed)") for f in fams if f != ref_fam]
     for ds, title in DATASETS:
         if not D.has(ref, ds):
@@ -476,6 +527,13 @@ def main():
     ap.add_argument("--families", nargs="+", default=["res", "da"], choices=list(FAMILY))
     ap.add_argument("--lam", nargs="*", default=[], metavar="FAMILY=LAMBDA1",
                     help="lambda1 of a proposed model, e.g. res=0.25 (default 0.1 for all)")
+    ap.add_argument("--published", choices=["af", "monopcc"], default="af",
+                    help="table of the MonoPCC repository the quoted rows come from: the one for the "
+                         "AF-SfMLearner training split (af, the split used here) or for its own split (monopcc)")
+    ap.add_argument("--md2", choices=["quoted", "retrained", "both"], default="quoted",
+                    help="Monodepth2 row: quoted (SCARED only), retrained here (t9-res-base-fixK), or both")
+    ap.add_argument("--monopcc", choices=["measured", "quoted"], default="measured",
+                    help="MonoPCC row: its released checkpoint evaluated here (from --ext) or quoted (SCARED only)")
     ap.add_argument("--ref", default="da", help="family of the reference model of the paired table")
     ap.add_argument("--block", type=int, default=100)
     ap.add_argument("--boot", type=int, default=10000)
@@ -486,11 +544,12 @@ def main():
     for item in a.lam:
         fam, lam = item.split("=")
         proposed[fam] = SWEEP[lam]
-    own = {"t9-%s-%s" % (f, c) for f in fams for c in CELLS} | {"t9-da-rand", "t9-da-nolora", "t9-res-calglob"}
+    own = {"t9-%s-%s" % (f, c) for f in fams for c in CELLS} | {"t9-da-rand", "t9-da-nolora", "t9-res-calglob", MD2_RUN}
     store = collections.defaultdict(lambda: collections.defaultdict(list))
     read(a.last, own, store)
-    read(a.ext, {r for r, _ in EXTERNAL}, store)
+    read(a.ext, {r for r, _ in EXTERNAL} - {MD2_RUN}, store)
     D = Data(store, a.block)
+    Q = Quote(a.published, a.md2, a.monopcc)
     os.makedirs(a.out, exist_ok=True)
 
     log = ["families: %s" % ", ".join("%s -> t9-%s-%s" % (FAMILY[f][1], f, proposed[f]) for f in fams),
@@ -512,9 +571,9 @@ def main():
         ("relative", table_relative(D, fams, proposed, log)),
     ])
     for ds, title in DATASETS:
-        tables["quant_" + ds] = table_quant(D, fams, proposed, ds, title, log)
+        tables["quant_" + ds] = table_quant(D, fams, proposed, ds, title, log, Q)
     if a.ref in fams:
-        tables["paired"] = table_paired(D, fams, proposed, a.ref, a.boot, log)
+        tables["paired"] = table_paired(D, fams, proposed, a.ref, a.boot, log, Q)
     for name, lines in tables.items():
         if lines:
             with open(os.path.join(a.out, name + ".tex"), "w") as f:
