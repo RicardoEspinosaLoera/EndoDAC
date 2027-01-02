@@ -45,12 +45,14 @@ CELLS = collections.OrderedDict([
 # lambda1 of the complete model -> cell
 SWEEP = collections.OrderedDict([("0", "cal-hl"), ("0.1", "full"), ("0.25", "full-lam025"),
                                  ("0.5", "full-lam050"), ("1.0", "full-lam100")])
-# Monodepth2 is not a released checkpoint (its authors publish KITTI models only): the row is
-# t9-res-base-fixK, the ResNet-18 network with the fixed intrinsics and none of the components,
-# trained on SCARED under the protocol of the proposed models (three seeds, last epoch). It is
-# read from --last, every other comparison method from --ext.
-MD2_RUN = "t9-res-base-fixK"
-EXTERNAL = [(MD2_RUN, "Monodepth2"), ("MonoViT", "MonoViT"), ("EndoSfMLearner", "EndoSfMLearner"),
+# Monodepth2 and MonoViT have no released SCARED checkpoint (their authors publish KITTI models
+# only): the rows are t9-res-md2 and t9-vitp-md2, the ResNet-18 and the ImageNet MPViT-S networks
+# with the loss of Monodepth2 (per-pixel minimum reprojection), the fixed intrinsics and none of
+# the components, trained on SCARED under the protocol of the proposed models (three seeds, last
+# epoch). They are read from --last, every other comparison method from --ext.
+MD2_RUN, MVIT_RUN = "t9-res-md2", "t9-vitp-md2"
+RETRAINED = {MD2_RUN, MVIT_RUN}
+EXTERNAL = [(MD2_RUN, "Monodepth2"), (MVIT_RUN, "MonoViT"), ("EndoSfMLearner", "EndoSfMLearner"),
             ("AF_SfMLearner", "AF-SfMLearner"), ("MonoPCC", "MonoPCC"), ("EndoDAC_MICCAI", "EndoDAC"),
             ("HADepth", "HADepth")]
 # Rows quoted from the MonoPCC repository (github.com/adam99goat/MonoPCC) instead of being measured
@@ -432,9 +434,12 @@ def table_quant(D, fams, proposed, dataset, title, log, Q):
                   {"scared": "Depth estimation accuracy on the SCARED test frames.",
                    "hamlyn": "Generalization results on the Hamlyn dataset. Models trained on SCARED.",
                    "c3vd": "Generalization results on the C3VD dataset. Models trained on SCARED."}[dataset],
-                  "" if MD2_RUN in Q.unmeasured else
-                  ", except Monodepth2%s, which is retrained on SCARED under the protocol of the proposed models "
-                  "(fixed camera intrinsics, three runs, last epoch)" % (" (retrained)" if Q.md2 == "both" else ""),
+                  "" if MD2_RUN in Q.unmeasured and not D.has(MVIT_RUN, dataset) else
+                  ", except %s, retrained on SCARED with the loss of Monodepth2 under the protocol of the "
+                  "proposed models (fixed camera intrinsics, three runs, last epoch)" % " and ".join(
+                      ([] if MD2_RUN in Q.unmeasured else
+                       ["Monodepth2" + (" (retrained)" if Q.md2 == "both" else "")])
+                      + (["MonoViT"] if D.has(MVIT_RUN, dataset) else [])),
                   (r" $^\dagger$: values reported by \citet{MonoPCC} for the training split of %s, not "
                    r"re-evaluated here." % ("AF-SfMLearner, used by all the other rows" if Q.split == "af"
                                             else "its authors, which differs slightly from the one used here"))
@@ -544,10 +549,10 @@ def main():
     for item in a.lam:
         fam, lam = item.split("=")
         proposed[fam] = SWEEP[lam]
-    own = {"t9-%s-%s" % (f, c) for f in fams for c in CELLS} | {"t9-da-rand", "t9-da-nolora", "t9-res-calglob", MD2_RUN}
+    own = {"t9-%s-%s" % (f, c) for f in fams for c in CELLS} | {"t9-da-rand", "t9-da-nolora", "t9-res-calglob", "t9-res-base-fixK"} | RETRAINED
     store = collections.defaultdict(lambda: collections.defaultdict(list))
     read(a.last, own, store)
-    read(a.ext, {r for r, _ in EXTERNAL} - {MD2_RUN}, store)
+    read(a.ext, {r for r, _ in EXTERNAL} - RETRAINED, store)
     D = Data(store, a.block)
     Q = Quote(a.published, a.md2, a.monopcc)
     os.makedirs(a.out, exist_ok=True)
